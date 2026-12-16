@@ -9,7 +9,7 @@ A small ASP.NET Core (.NET 10) API that simulates processing orders and reports 
 - Statistics cover one process since it started. A restart resets them.
 - Only completed orders count. Cancelled and failed orders do not.
 - The same `orderId` sent twice is two orders. There is no idempotency.
-- TLS ends at a proxy in front of the service.
+- Kestrel serves HTTPS itself, and there is no HTTP endpoint.
 
 **Non-goals:** database, user management, login endpoint, external services, distributed state, full validation, rate limiting, OpenTelemetry export.
 
@@ -46,6 +46,7 @@ Every response carries `X-Correlation-ID`. `orderId` is a GUID so that malformed
 | AC11 | Each completed order adds 1 to the counter and one value to the duration histogram | Integration |
 | AC12 | AC1 fails with `RequestContext` as Singleton and passes as Scoped | Commits 5a, 5b |
 | AC13 | Statistics match the number of successful responses under load | Load test |
+| AC14 | The service answers over HTTPS and does not listen for HTTP | Manual check |
 
 ## 4. Lifetime plan
 
@@ -56,7 +57,7 @@ Every response carries `X-Correlation-ID`. `orderId` is a GUID so that malformed
 | `StatisticsCollector` | Singleton | Holds application-wide state | Scoped and Transient lose the totals |
 | `RandomGenerator` | Singleton | Stateless, over thread-safe `Random.Shared` | Others work, but allocate for nothing |
 
-`RandomGenerator` is the tricky one: a Singleton holding its own `new Random()` looks fine but is not thread-safe, and parallel use can corrupt its state. The lifetime is only correct because of what is inside the class.
+`RandomGenerator` is the tricky one: a Singleton holding its own `new Random()` looks fine but is not thread-safe, and parallel use can corrupt its state.
 
 `ValidateScopes` and `ValidateOnBuild` are enabled in every environment, not only Development. Middleware receives `RequestContext` through `InvokeAsync`, because its constructor runs once for the whole application.
 
@@ -89,30 +90,30 @@ There are two named policies, and a fallback policy requires authentication, so 
 ## 7. Observability plan
 
 - **Logs:** JSON console logs. The outermost middleware opens a scope with the correlation ID, so later log lines inherit it. Events: order started, completed, cancelled or failed, plus one line per request with method, path, status, duration and user ID.
-- **Framework logs:** ASP.NET Core writes "Request starting" before any middleware runs, so it cannot carry our ID. We raise that category to Warning and use our own request line. Authentication logs stay on.
-- **Metrics:** meter `OrderSimulator`, with counter `orders.processed` and histogram `orders.processing.duration` in seconds. User and correlation IDs are never metric tags, because each new value creates a new time series.
+- **Framework logs:** ASP.NET Core writes "Request starting" before any middleware runs, so it cannot carry our ID. We silence it and use our own request line. Authentication logs stay on.
+- **Metrics:** meter `OrderSimulator`, with counter `orders.processed` and histogram `orders.processing.duration` in seconds. User and correlation IDs are never metric tags (too many time series).
 - **Tracing one request:** take `X-Correlation-ID` from the response and filter the logs by it.
 
 ## 8. Key decisions and rejected alternatives
 
 | Decision | Rejected | Why |
 |---|---|---|
-| API keys | JWT bearer | No token issuer to manage. Costs a small handler and has no expiry |
+| API keys | JWT bearer | No token issuer to manage. Cost: own handler, no expiry |
+| HTTPS only (Kestrel settings) | HTTP with redirect | By then the key was already sent unencrypted |
 | Framework authentication handler | Custom middleware | Works with policies, replaceable by JWT |
 | Short lock for statistics | `Interlocked` per field | A snapshot could mix two states |
-| `StatisticsCollector` also records metrics | Separate metrics service | One call per order, so the two cannot drift apart |
+| `StatisticsCollector` also records metrics | Separate metrics service | One call per order, so they cannot drift |
 | Server-created correlation ID | Accepting the client's | Clients could reuse or forge IDs |
-| `IRandomGenerator` is the only interface | One interface per class | Tests need fixed durations. Nothing else needs substituting |
+| `IRandomGenerator` is the only interface | One interface per class | Only durations need replacing in tests |
 | Minimal APIs | Controllers | Three endpoints |
-| Bug: `RequestContext` as Singleton | Singleton holding a Scoped service | Scope validation misses ours: with no Scoped dependency, it looks like a valid Singleton |
+| Bug: `RequestContext` as Singleton | Singleton holding a Scoped service | Scope validation misses ours: it has no Scoped dependency |
 
-**Structure:** `RestApi` references `Core`, never the reverse. A third `Common` project was rejected: its few shared types fit in `Core`.
+**Structure:** `RestApi` references `Core`, never the reverse. A third `Common` project was rejected: its few shared types fit in `Core`. All tests are in `OrderSimulator.Tests`.
 
 | Project | Contains | Why it is separate |
 |---|---|---|
 | `OrderSimulator.Core` | The four services, result and statistics records | The compiler keeps HTTP and authentication out of the logic |
 | `OrderSimulator.RestApi` | Endpoints, authentication, middleware, `Program.cs` | The only web project, and the composition root |
-| `OrderSimulator.Tests` | All tests | One test project is enough |
 
 **Packages:** `Logging.Abstractions` (Core, for `ILogger`). RestApi needs none. Tests use xUnit, `Mvc.Testing` (in-memory server) and `TimeProvider.Testing` (controls the delay, so tests do not depend on timing). The load test is a single C# file run with `dotnet run`.
 
@@ -123,7 +124,7 @@ Each step ends with passing tests and its own commit, except 5a, which fails on 
 | Step | Assignment | Work | Done when |
 |---|---|---|---|
 | 1 | Part 0 | Commit this spec | First commit |
-| 2 | Part 6 | Create the three projects, `/health` and scope validation | AC8 |
+| 2 | Part 6 | Create the three projects, `/health`, HTTPS and scope validation | AC8, AC14 |
 | 3 | Parts 1, 3 | `StatisticsCollector` and `RandomGenerator`, tests first | AC3, AC4 |
 | 4 | Parts 1, 2 | Authentication, policies, `RequestContext`, `OrderProcessor` and endpoints | AC2, AC5, AC6, AC7 |
 | 5a | Part 4 | Register `RequestContext` as Singleton and add the isolation test | AC1 fails |

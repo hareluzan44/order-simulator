@@ -2,7 +2,7 @@
 
 ## 1. Problem, assumptions and non-goals
 
-A small ASP.NET Core (.NET 10) API that simulates processing orders and reports runtime statistics. The business logic is trivial on purpose. What matters is that per-request state stays isolated, shared state stays correct under parallel load, and identity never crosses between requests.
+A small ASP.NET Core (.NET 10) API that simulates processing orders and reports runtime statistics. The logic is trivial on purpose. What matters: per-request state stays isolated, shared state stays correct under load, and identity never crosses between requests.
 
 **Assumptions**
 
@@ -27,7 +27,7 @@ POST response  { "orderId", "correlationId", "processedBy", "processingTimeMs" }
 GET stats      { "totalProcessed", "averageProcessingMs", "lastProcessingMs": [newest first, up to 5] }
 ```
 
-Every response carries `X-Correlation-ID`. `orderId` is a GUID so that malformed input is rejected by model binding and free text never reaches the logs. With no orders yet, the total and average are 0 and the list is empty.
+Every response carries `X-Correlation-ID`. `orderId` is a GUID, so binding rejects malformed input and free text never reaches the logs. With no orders yet, the total and average are 0 and the list is empty.
 
 ## 3. Acceptance criteria
 
@@ -44,10 +44,11 @@ Every response carries `X-Correlation-ID`. `orderId` is a GUID so that malformed
 | AC9 | `X-Correlation-ID` is on success, 401, 403 and 500 responses, and a client-supplied value is ignored | Integration |
 | AC10 | Every log line captured during a request carries that request's correlation ID | Integration |
 | AC11 | Each completed order adds 1 to the counter and one value to the duration histogram | Integration |
-| AC12 | AC1 fails with `RequestContext` as Singleton and passes as Scoped | Commits 5a, 5b |
+| AC12 | AC1 fails with `RequestContext` as Singleton and passes as Scoped | Commits 5a, 5b, integration |
 | AC13 | Statistics match the number of successful responses under load | Load test |
 | AC14 | The service answers over HTTPS and does not listen for HTTP | Manual check |
 | AC15 | Swagger UI is available in Development and not in Production | Integration |
+| AC16 | An API key entry without a user or a valid hash stops the service at startup | Integration |
 
 ## 4. Lifetime plan
 
@@ -64,9 +65,10 @@ Every response carries `X-Correlation-ID`. `orderId` is a GUID so that malformed
 
 ## 5. Concurrency strategy
 
-- **Per request:** `RequestContext` is never shared, so it needs no synchronization.
+`RequestContext` is never shared, so only the statistics need synchronization.
+
 - **Statistics:** one private `Lock` guards the count, the sum and a 5-slot ring buffer. The critical section is a few assignments, with no I/O, logging or `await`. Reads copy a snapshot under the same lock.
-- **The "no lock that makes all requests wait in line" rule:** we read this as "do not serialize the work". The delay runs outside the lock, so orders still process in parallel. The load test reports lock contention to check this.
+- **The "no lock that makes all requests wait in line" rule:** we read this as "do not serialize the work". The delay runs outside the lock. The load test reports lock contention to check this.
 - **Async:** async end to end, with the request's `CancellationToken` passed to `Task.Delay`.
 
 ## 6. Security design
@@ -75,7 +77,7 @@ Clients send an API key in the `X-API-Key` header. A small ASP.NET Core `Authent
 
 There are two named policies, and a fallback policy requires authentication, so a new endpoint is closed by default. `/health` opts out explicitly. Configuration holds each key's hash, user, scopes and roles. Development settings hold hashes of demo keys, whose values are in the README so that one command runs the service. Other environments supply their own. With none configured, every key is rejected.
 
-**Changing to JWT later:** only the handler knows about API keys. Policies, endpoints, `RequestContext` and `Core` see claims, and tests create users through one helper. To switch, replace the handler registration with `AddJwtBearer` (same claim names), the test helper and the key settings. ASP.NET Core authentication schemes already provide this boundary, so we add no abstraction.
+**Changing to JWT later:** only the handler knows about API keys. Policies, endpoints, `RequestContext` and `Core` see claims, and tests create users through one helper. To switch, replace the handler registration with `AddJwtBearer`, the test helper and the key settings. Authentication schemes already provide this boundary, so we add no abstraction.
 
 | Threat | Response |
 |---|---|
@@ -90,10 +92,9 @@ There are two named policies, and a fallback policy requires authentication, so 
 
 ## 7. Observability plan
 
-- **Logs:** JSON console logs. The outermost middleware opens a scope with the correlation ID, so later log lines inherit it. Events: order started, completed or cancelled, unhandled errors, plus one line per request with method, path, status, duration and user ID.
+- **Logs:** JSON console logs. The outermost middleware opens a scope with the correlation ID, so later log lines inherit it. To trace a request, filter the logs by its `X-Correlation-ID`. Events: order started, completed or cancelled, unhandled errors, plus one line per request with method, path, status, duration and user ID.
 - **Framework logs:** ASP.NET Core writes "Request starting" before any middleware runs, so it cannot carry our ID. We silence it and use our own request line. Authentication logs stay on.
 - **Metrics:** meter `OrderSimulator`, with counter `orders.processed` and histogram `orders.processing.duration` in seconds. User and correlation IDs are never metric tags (too many time series).
-- **Tracing one request:** take `X-Correlation-ID` from the response and filter the logs by it.
 
 ## 8. Key decisions and rejected alternatives
 
@@ -106,8 +107,7 @@ There are two named policies, and a fallback policy requires authentication, so 
 | `StatisticsCollector` also records metrics | Separate metrics service | One call per order, so they cannot drift |
 | Server-created correlation ID | Accepting the client's | Clients could reuse or forge IDs |
 | `IRandomGenerator` is the only interface | One interface per class | Only durations need replacing in tests |
-| Minimal APIs | Controllers | Three endpoints |
-| Swagger UI, Development only | No UI at all | A reviewer can try the API in a browser. It is a tool, not a product UI |
+| Swagger UI, Development only | No UI at all | Lets a reviewer try the API; not a product UI |
 | Bug: `RequestContext` as Singleton | Singleton holding a Scoped service | Scope validation misses ours: it has no Scoped dependency |
 
 **Structure:** `RestApi` references `Core`, never the reverse. A third `Common` project was rejected: its few shared types fit in `Core`. All tests are in `OrderSimulator.Tests`.
@@ -128,7 +128,7 @@ Each step ends with passing tests and its own commit, except 5a, which fails on 
 | 1 | Part 0 | Commit this spec | First commit |
 | 2 | Part 6 | Create the three projects, `/health`, HTTPS and scope validation | AC8, AC14 |
 | 3 | Parts 1, 3 | `StatisticsCollector` and `RandomGenerator`, tests first | AC3, AC4 |
-| 4 | Parts 1, 2 | Authentication, policies, `RequestContext`, `OrderProcessor`, endpoints and Swagger | AC2, AC5, AC6, AC7, AC15 |
+| 4 | Parts 1, 2 | Authentication, policies, `RequestContext`, `OrderProcessor`, endpoints and Swagger | AC2, AC5–AC7, AC15, AC16 |
 | 5a | Part 4 | Register `RequestContext` as Singleton and add the isolation test | AC1 fails |
 | 5b | Part 4 | Change it to Scoped and write the bug analysis | AC1, AC12 |
 | 6 | Part 5 | Correlation header, log scope, request log and metrics | AC9, AC10, AC11 |

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OrderSimulator.Core/OrderSimulator.Core.csproj" />
+    <Project Path="src/OrderSimulator.RestApi/OrderSimulator.RestApi.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OrderSimulator.Tests/OrderSimulator.Tests.csproj" />
+  </Folder>
+</Solution>

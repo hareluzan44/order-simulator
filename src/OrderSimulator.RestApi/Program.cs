@@ -1,4 +1,7 @@
 using OrderSimulator.Core;
+using OrderSimulator.RestApi.Authentication;
+using OrderSimulator.RestApi.Endpoints;
+using OrderSimulator.RestApi.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,13 +12,33 @@ builder.Host.UseDefaultServiceProvider(options =>
     options.ValidateOnBuild = true;
 });
 
+// One per request.
+builder.Services.AddScoped<RequestContext>();
+builder.Services.AddScoped<OrderProcessor>();
+
+// One for the whole application, so they must be thread-safe.
 builder.Services.AddSingleton<StatisticsCollector>();
 builder.Services.AddSingleton<IRandomGenerator, RandomGenerator>();
+builder.Services.AddSingleton(TimeProvider.System);
+
+// To use JWT instead, replace this registration with AddJwtBearer.
+builder.Services
+    .AddAuthentication(ApiKeyHandler.SchemeName)
+    .AddScheme<ApiKeyOptions, ApiKeyHandler>(ApiKeyHandler.SchemeName,
+        options => builder.Configuration.GetSection("Authentication:ApiKey").Bind(options));
+builder.Services.AddAuthorization(Policies.Configure);
 
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
-app.MapHealthChecks("/health");
+// The order matters: correlation ID, who the caller is, then what they may do.
+app.UseMiddleware<RequestStartMiddleware>();
+app.UseAuthentication();
+app.UseMiddleware<RequestUserMiddleware>();
+app.UseAuthorization();
+
+app.MapHealthChecks("/health").AllowAnonymous();
+app.MapOrderEndpoints();
 
 app.Run();

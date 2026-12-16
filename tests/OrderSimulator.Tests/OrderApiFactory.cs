@@ -26,6 +26,9 @@ public sealed class OrderApiFactory : WebApplicationFactory<Program>
     public IRandomGenerator? Random { get; init; }
     public TimeProvider? Time { get; init; }
 
+    /// <summary>Lets a test register a service with the wrong lifetime.</summary>
+    public Action<IServiceCollection>? OverrideServices { get; init; }
+
     public HttpClient CreateClientFor(string userId) => CreateClientWithKey(_keys[userId]);
 
     public HttpClient CreateClientWithKey(string key)
@@ -52,6 +55,7 @@ public sealed class OrderApiFactory : WebApplicationFactory<Program>
         {
             if (Random is not null) services.AddSingleton(Random);
             if (Time is not null) services.AddSingleton(Time);
+            OverrideServices?.Invoke(services);
         });
     }
 }

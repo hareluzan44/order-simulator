@@ -13,7 +13,7 @@ builder.Host.UseDefaultServiceProvider(options =>
 });
 
 // One per request.
-builder.Services.AddSingleton<RequestContext>(); // BUG (Part 4, on purpose): shared by all requests
+builder.Services.AddScoped<RequestContext>();
 builder.Services.AddScoped<OrderProcessor>();
 
 // One for the whole application, so they must be thread-safe.

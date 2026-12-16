@@ -25,7 +25,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services
     .AddAuthentication(ApiKeyHandler.SchemeName)
     .AddScheme<ApiKeyOptions, ApiKeyHandler>(ApiKeyHandler.SchemeName,
-        options => builder.Configuration.GetSection("Authentication:ApiKey").Bind(options));
+        options => builder.Configuration.GetSection(ApiKeyOptions.Section).Bind(options));
+builder.Services.AddOptions<ApiKeyOptions>(ApiKeyHandler.SchemeName).ValidateOnStart();
 builder.Services.AddAuthorization(Policies.Configure);
 
 builder.Services.AddHealthChecks();

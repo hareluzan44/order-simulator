@@ -30,6 +30,10 @@ builder.Services.AddAuthorization(Policies.Configure);
 
 builder.Services.AddHealthChecks();
 
+// Errors return a generic body. Bad requests get the same 400 in every environment.
+builder.Services.AddProblemDetails();
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
+
 if (builder.Environment.IsDevelopment())
 {
     builder.Services.AddEndpointsApiExplorer();
@@ -38,8 +42,10 @@ if (builder.Environment.IsDevelopment())
 
 var app = builder.Build();
 
-// The order matters: correlation ID, who the caller is, then what they may do.
-app.UseMiddleware<RequestStartMiddleware>();
+// The order matters: tracking, error handling, who the caller is, then what they may do.
+app.UseMiddleware<RequestTrackingMiddleware>();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {

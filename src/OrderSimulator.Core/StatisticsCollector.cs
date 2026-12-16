@@ -1,3 +1,5 @@
+using System.Diagnostics.Metrics;
+
 namespace OrderSimulator.Core;
 
 /// <summary>Application-wide statistics. Must be a Singleton, so every member must be thread-safe.</summary>
@@ -12,6 +14,17 @@ public sealed class StatisticsCollector
     private long _count;
     private TimeSpan _sum;
 
+    private readonly Counter<long> _processedCounter;
+    private readonly Histogram<double> _durationHistogram;
+
+    public StatisticsCollector(IMeterFactory meters)
+    {
+        var meter = meters.Create("OrderSimulator");
+        _processedCounter = meter.CreateCounter<long>("orders.processed", "{order}", "Orders completed");
+        _durationHistogram = meter.CreateHistogram("orders.processing.duration", "s", "Time to process an order",
+            advice: new InstrumentAdvice<double> { HistogramBucketBoundaries = [0.05, 0.1, 0.15, 0.2, 0.25, 0.5, 1] });
+    }
+
     public void Record(TimeSpan duration)
     {
         lock (_lock)
@@ -20,6 +33,10 @@ public sealed class StatisticsCollector
             _count++;
             _sum += duration;
         }
+
+        // Outside the lock: instruments are thread-safe, and a slow listener must not block other requests.
+        _processedCounter.Add(1);
+        _durationHistogram.Record(duration.TotalSeconds);
     }
 
     public StatisticsSnapshot GetSnapshot()

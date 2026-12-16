@@ -27,11 +27,12 @@ public class OrderTests
     }
 
     [Theory]
-    [InlineData("{}")]
-    [InlineData("""{ "orderId": "not-a-guid" }""")]
-    public async Task Missing_or_malformed_order_id_gets_400(string body)
+    [InlineData("Production", "{}")]
+    [InlineData("Production", """{ "orderId": "not-a-guid" }""")]
+    [InlineData("Development", "{}")]
+    public async Task Missing_or_malformed_order_id_gets_400(string environment, string body)
     {
-        await using var api = new OrderApiFactory();
+        await using var api = new OrderApiFactory { Environment = environment };
 
         var response = await api.CreateClientFor("customer-1").PostAsync(
             "/api/orders/process", new StringContent(body, System.Text.Encoding.UTF8, "application/json"));

@@ -23,6 +23,7 @@ public sealed class OrderApiFactory : WebApplicationFactory<Program>
         .Append(UserWithoutPermissions)
         .ToDictionary(user => user, _ => RandomNumberGenerator.GetHexString(64));
 
+    public string Environment { get; init; } = "Production"; // no demo keys
     public IRandomGenerator? Random { get; init; }
     public TimeProvider? Time { get; init; }
 
@@ -40,7 +41,7 @@ public sealed class OrderApiFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Production"); // no demo keys
+        builder.UseEnvironment(Environment);
 
         foreach (var (index, (user, key)) in _keys.Index())
         {

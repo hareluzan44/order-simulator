@@ -1,10 +1,15 @@
+using System.Diagnostics.Metrics;
+using Microsoft.Extensions.DependencyInjection;
 using OrderSimulator.Core;
 
 namespace OrderSimulator.Tests;
 
 public class StatisticsCollectorTests
 {
-    private readonly StatisticsCollector _statistics = new();
+    private readonly StatisticsCollector _statistics = new(new ServiceCollection()
+        .AddMetrics()
+        .BuildServiceProvider()
+        .GetRequiredService<IMeterFactory>());
 
     [Fact]
     public void Snapshot_is_empty_before_any_order()

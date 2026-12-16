@@ -73,13 +73,9 @@ public class OrderTests
 
         var completed = ProcessAsync(client, Guid.NewGuid());
         await random.WaitForCallAsync();
-        for (var i = 0; i < 1000 && !completed.IsCompleted; i++)
-        {
-            time.Advance(Duration); // repeated, because the order may not have started its delay yet
-            await Task.Delay(5);
-        }
+        var response = await time.AdvanceUntilCompletedAsync(completed, Duration);
 
-        Assert.Equal(HttpStatusCode.OK, (await completed.WaitAsync(Timeout)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(1, (int)(await GetStatsAsync(api))["totalProcessed"]!);
     }
 

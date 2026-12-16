@@ -90,7 +90,7 @@ There are two named policies, and a fallback policy requires authentication, so 
 
 ## 7. Observability plan
 
-- **Logs:** JSON console logs. The outermost middleware opens a scope with the correlation ID, so later log lines inherit it. Events: order started, completed, cancelled or failed, plus one line per request with method, path, status, duration and user ID.
+- **Logs:** JSON console logs. The outermost middleware opens a scope with the correlation ID, so later log lines inherit it. Events: order started, completed or cancelled, unhandled errors, plus one line per request with method, path, status, duration and user ID.
 - **Framework logs:** ASP.NET Core writes "Request starting" before any middleware runs, so it cannot carry our ID. We silence it and use our own request line. Authentication logs stay on.
 - **Metrics:** meter `OrderSimulator`, with counter `orders.processed` and histogram `orders.processing.duration` in seconds. User and correlation IDs are never metric tags (too many time series).
 - **Tracing one request:** take `X-Correlation-ID` from the response and filter the logs by it.
@@ -117,7 +117,7 @@ There are two named policies, and a fallback policy requires authentication, so 
 | `OrderSimulator.Core` | The four services, result and statistics records | The compiler keeps HTTP and authentication out of the logic |
 | `OrderSimulator.RestApi` | Endpoints, authentication, middleware, `Program.cs` | The only web project, and the composition root |
 
-**Packages:** `Logging.Abstractions` (Core, for `ILogger`). RestApi uses `Swashbuckle.AspNetCore` (Swagger UI). Tests use xUnit, `Mvc.Testing` (in-memory server) and `TimeProvider.Testing` (controls the delay, so tests do not depend on timing). The load test is a single C# file run with `dotnet run`.
+**Packages:** `Logging.Abstractions` (Core, for `ILogger`). RestApi uses `Swashbuckle.AspNetCore` (Swagger UI). Tests use xUnit, `Mvc.Testing` (in-memory server), `TimeProvider.Testing` (controls the delay, so tests do not depend on timing) and `Diagnostics.Testing` (captures logs and metrics). The load test is a single C# file run with `dotnet run`.
 
 ## 9. Plan
 

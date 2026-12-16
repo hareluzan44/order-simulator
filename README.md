@@ -10,6 +10,8 @@ dotnet run --project src/OrderSimulator.RestApi
 
 It listens on `https://localhost:7253`. If the certificate is not trusted yet, run `dotnet dev-certs https --trust` once.
 
+To try the API in a browser, open `https://localhost:7253/swagger`, click **Authorize** and paste a demo key from below. Swagger is available only in Development.
+
 ## Run the tests
 
 ```

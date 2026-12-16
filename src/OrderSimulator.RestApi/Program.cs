@@ -30,10 +30,24 @@ builder.Services.AddAuthorization(Policies.Configure);
 
 builder.Services.AddHealthChecks();
 
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddEndpointsApiExplorer();
+    builder.Services.AddSwaggerGen(SwaggerApiKey.Configure);
+}
+
 var app = builder.Build();
 
 // The order matters: correlation ID, who the caller is, then what they may do.
 app.UseMiddleware<RequestStartMiddleware>();
+
+if (app.Environment.IsDevelopment())
+{
+    // Before authorization, so the page opens without a key. Calling the API still needs one.
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
 app.UseAuthentication();
 app.UseMiddleware<RequestUserMiddleware>();
 app.UseAuthorization();

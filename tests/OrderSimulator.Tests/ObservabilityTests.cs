@@ -60,7 +60,6 @@ public class ObservabilityTests
             .Append(api.CreateClientFor(OrderApiFactory.Operator)) // 403
             .ToArray();
         var logs = api.Services.GetFakeLogCollector();
-        logs.Clear(); // startup lines belong to no request
 
         var responses = await Task.WhenAll(clients.Select(ProcessAsync));
 
@@ -68,7 +67,9 @@ public class ObservabilityTests
         await WaitUntilAsync(() => RequestLines(logs).Count == clients.Length);
         var idsInResponses = responses.Select(CorrelationIdOf).Order();
         Assert.Equal(idsInResponses, RequestLines(logs).Select(CorrelationIdOf).Order());
-        Assert.All(logs.GetSnapshot(), line => Assert.Contains(CorrelationIdOf(line), idsInResponses));
+        // Startup lines belong to no request, and may arrive while the first requests run.
+        var requestLogs = logs.GetSnapshot().Where(line => line.Category != "Microsoft.Hosting.Lifetime");
+        Assert.All(requestLogs, line => Assert.Contains(CorrelationIdOf(line), idsInResponses));
 
         // One successful order can be followed from start to end.
         var messages = logs.GetSnapshot()

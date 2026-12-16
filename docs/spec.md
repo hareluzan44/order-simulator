@@ -47,6 +47,7 @@ Every response carries `X-Correlation-ID`. `orderId` is a GUID so that malformed
 | AC12 | AC1 fails with `RequestContext` as Singleton and passes as Scoped | Commits 5a, 5b |
 | AC13 | Statistics match the number of successful responses under load | Load test |
 | AC14 | The service answers over HTTPS and does not listen for HTTP | Manual check |
+| AC15 | Swagger UI is available in Development and not in Production | Integration |
 
 ## 4. Lifetime plan
 
@@ -106,6 +107,7 @@ There are two named policies, and a fallback policy requires authentication, so 
 | Server-created correlation ID | Accepting the client's | Clients could reuse or forge IDs |
 | `IRandomGenerator` is the only interface | One interface per class | Only durations need replacing in tests |
 | Minimal APIs | Controllers | Three endpoints |
+| Swagger UI, Development only | No UI at all | A reviewer can try the API in a browser. It is a tool, not a product UI |
 | Bug: `RequestContext` as Singleton | Singleton holding a Scoped service | Scope validation misses ours: it has no Scoped dependency |
 
 **Structure:** `RestApi` references `Core`, never the reverse. A third `Common` project was rejected: its few shared types fit in `Core`. All tests are in `OrderSimulator.Tests`.
@@ -115,7 +117,7 @@ There are two named policies, and a fallback policy requires authentication, so 
 | `OrderSimulator.Core` | The four services, result and statistics records | The compiler keeps HTTP and authentication out of the logic |
 | `OrderSimulator.RestApi` | Endpoints, authentication, middleware, `Program.cs` | The only web project, and the composition root |
 
-**Packages:** `Logging.Abstractions` (Core, for `ILogger`). RestApi needs none. Tests use xUnit, `Mvc.Testing` (in-memory server) and `TimeProvider.Testing` (controls the delay, so tests do not depend on timing). The load test is a single C# file run with `dotnet run`.
+**Packages:** `Logging.Abstractions` (Core, for `ILogger`). RestApi uses `Swashbuckle.AspNetCore` (Swagger UI). Tests use xUnit, `Mvc.Testing` (in-memory server) and `TimeProvider.Testing` (controls the delay, so tests do not depend on timing). The load test is a single C# file run with `dotnet run`.
 
 ## 9. Plan
 
@@ -126,7 +128,7 @@ Each step ends with passing tests and its own commit, except 5a, which fails on 
 | 1 | Part 0 | Commit this spec | First commit |
 | 2 | Part 6 | Create the three projects, `/health`, HTTPS and scope validation | AC8, AC14 |
 | 3 | Parts 1, 3 | `StatisticsCollector` and `RandomGenerator`, tests first | AC3, AC4 |
-| 4 | Parts 1, 2 | Authentication, policies, `RequestContext`, `OrderProcessor` and endpoints | AC2, AC5, AC6, AC7 |
+| 4 | Parts 1, 2 | Authentication, policies, `RequestContext`, `OrderProcessor`, endpoints and Swagger | AC2, AC5, AC6, AC7, AC15 |
 | 5a | Part 4 | Register `RequestContext` as Singleton and add the isolation test | AC1 fails |
 | 5b | Part 4 | Change it to Scoped and write the bug analysis | AC1, AC12 |
 | 6 | Part 5 | Correlation header, log scope, request log and metrics | AC9, AC10, AC11 |

@@ -50,6 +50,8 @@ public sealed partial class RandomGenerator : IRandomGenerator, IDisposable
         LogChanged(options.MinMilliseconds, options.MaxMilliseconds);
     }
 
+    #region Logs
+
     [LoggerMessage(LogLevel.Trace, "Chose {DurationMs} ms from the range {Min}-{Max} ms")]
     private partial void LogChosen(int durationMs, int min, int max);
 
@@ -58,4 +60,6 @@ public sealed partial class RandomGenerator : IRandomGenerator, IDisposable
 
     [LoggerMessage(LogLevel.Warning, "Processing range {Min}-{Max} ms is invalid and was ignored")]
     private partial void LogIgnored(int min, int max);
+
+    #endregion
 }

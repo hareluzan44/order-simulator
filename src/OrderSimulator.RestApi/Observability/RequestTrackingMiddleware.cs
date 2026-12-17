@@ -47,6 +47,8 @@ public sealed partial class RequestTrackingMiddleware(
         }
     }
 
+    #region Logs
+
     [LoggerMessage(LogLevel.Trace, "Received {Method} {Path}")]
     private partial void LogReceived(string method, string path);
 
@@ -54,4 +56,6 @@ public sealed partial class RequestTrackingMiddleware(
         "Request {Method} {Path} returned {StatusCode} in {ElapsedMs} ms for user {UserId} (started {StartTime:O}, agent {UserAgent})")]
     private partial void LogRequest(string method, string path, int statusCode, double elapsedMs,
         string? userId, DateTimeOffset startTime, string userAgent);
+
+    #endregion
 }

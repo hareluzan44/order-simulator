@@ -13,6 +13,10 @@ public sealed partial class RequestUserMiddleware(RequestDelegate next, ILogger<
         return next(http);
     }
 
+    #region Logs
+
     [LoggerMessage(LogLevel.Trace, "The current user is {UserId}")]
     private partial void LogUser(string? userId);
+
+    #endregion
 }

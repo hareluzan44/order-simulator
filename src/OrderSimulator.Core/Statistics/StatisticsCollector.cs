@@ -103,6 +103,8 @@ public sealed partial class StatisticsCollector : IDisposable
         }
     }
 
+    #region Logs
+
     [LoggerMessage(LogLevel.Trace, "Recorded {DurationMs} ms, {Total} orders in total")]
     private partial void LogRecorded(double durationMs, long total);
 
@@ -114,4 +116,6 @@ public sealed partial class StatisticsCollector : IDisposable
 
     [LoggerMessage(LogLevel.Warning, "Statistics: RecentCapacity {Capacity} is invalid and was ignored")]
     private partial void LogIgnored(int capacity);
+
+    #endregion
 }

@@ -35,6 +35,8 @@ public sealed partial class OrderProcessor(
         return new OrderResult(orderId, context.CorrelationId, context.UserId, elapsed.TotalMilliseconds);
     }
 
+    #region Logs
+
     [LoggerMessage(LogLevel.Information, "Order {OrderId} started")]
     private partial void LogStarted(Guid orderId);
 
@@ -43,4 +45,6 @@ public sealed partial class OrderProcessor(
 
     [LoggerMessage(LogLevel.Information, "Order {OrderId} cancelled by the client")]
     private partial void LogCancelled(Guid orderId);
+
+    #endregion
 }

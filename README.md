@@ -39,6 +39,19 @@ Invoke-RestMethod https://localhost:7253/api/orders/process -Method Post -Conten
 Invoke-RestMethod https://localhost:7253/api/orders/stats -Headers @{ 'X-API-Key' = '<key>' }
 ```
 
+## Optional features
+
+**Rate limiting per user.** Each user can send 100 requests at once, refilled at 50 per second. Over that, they get 429 with a `Retry-After` header, and other users are not affected. The limits are in `appsettings.json` under `RateLimiting`.
+
+**Settings that change at runtime.** Edit `Processing` in `src/OrderSimulator.RestApi/appsettings.json` while the service runs, and new orders use the new range within seconds. An invalid range is logged and ignored, so the last valid one stays in use. A file that cannot be read, such as broken JSON, is also ignored, but without a log line. At startup, an invalid range stops the service.
+
+**OpenTelemetry export.** Traces and metrics are sent to a monitoring system when its address is set:
+
+```powershell
+$env:OTEL_EXPORTER_OTLP_ENDPOINT = "http://localhost:4317"
+dotnet run --project src/OrderSimulator.RestApi
+```
+
 ## Questions
 
 ### Why is RequestContext not a Singleton?
@@ -67,7 +80,8 @@ The lesson: a concurrency test proves nothing until you have seen it fail. After
 
 - **Statistics would be wrong.** Each instance counts only its own orders, so `/stats` would change depending on which one answers, and the "last 5" would be one instance's last 5. Fixing it needs shared storage, or totals calculated by the monitoring system.
 - **Restarts and deployments** would reset one instance's numbers while the others keep theirs.
-- **Removing a stolen key** would have to reach all three instances.
+- **Rate limits** would be three times higher, because each instance has its own buckets.
+- **Changed settings and removing a stolen key** would have to reach all three instances.
 - **The listening address** is `localhost`, so it would need to change, along with a real certificate.
 
 Request isolation, authentication and correlation IDs would keep working, because they use nothing shared between requests. The metrics would too, because monitoring systems can add up instances.
@@ -80,19 +94,20 @@ Request isolation, authentication and correlation IDs would keep working, becaus
 
 ### What did you deliberately not build, and why?
 
-- **Rate limiting, OpenTelemetry export and settings that change at runtime:** optional, and the mandatory parts came first.
 - **A `Common` project:** considered and dropped. Its few types fit in `Core`.
 - **Interfaces for every class, MediatR, repositories:** nothing here needs them.
 - **Duplicate detection for orders:** it needs storage, which is out of scope.
 
-Next, in this order: rate limiting per user, expiry dates for keys, and OpenTelemetry export.
+- **Rate limiting before authentication:** a flood of anonymous requests should be stopped by the gateway in front of the service.
+
+Next, in this order: expiry dates for keys, and statistics shared between instances.
 
 ## Load test
 
-Start the service in Release mode, then run the load test in a second terminal:
+Start the service in Release mode with the rate limit raised, because two users send all the orders. Then run the load test in a second terminal:
 
 ```
-dotnet run -c Release --project src/OrderSimulator.RestApi
+dotnet run -c Release --project src/OrderSimulator.RestApi -- --RateLimiting:TokenLimit=1000000 --RateLimiting:TokensPerPeriod=1000000
 dotnet run -c Release loadtest/LoadTest.cs
 ```
 
@@ -100,16 +115,16 @@ Each level runs for 10 seconds after a 2-second warm-up. Every order waits 50–
 
 | Parallel requests | Orders | Errors | Orders/s | p50 | p95 | Overhead p50 | Overhead p95 | Statistics | Users |
 |---|---|---|---|---|---|---|---|---|---|
-| 50 | 3168 | 0 | 310 | 157 ms | 249 ms | 1.5 ms | 3.9 ms | correct | correct |
-| 200 | 12643 | 0 | 1236 | 159 ms | 249 ms | 4.2 ms | 8.9 ms | correct | correct |
-| 500 | 31294 | 0 | 3052 | 161 ms | 252 ms | 5.4 ms | 15.0 ms | correct | correct |
+| 50 | 3216 | 0 | 315 | 156 ms | 249 ms | 1.3 ms | 2.9 ms | correct | correct |
+| 200 | 12750 | 0 | 1246 | 156 ms | 249 ms | 3.9 ms | 7.6 ms | correct | correct |
+| 500 | 31146 | 0 | 3056 | 161 ms | 251 ms | 6.5 ms | 15.9 ms | correct | correct |
 
 - **Requests do not wait in line.** 10 times more parallel requests give about 10 times the throughput, with almost the same p50.
 - **Statistics** means the total grew by exactly the number of successful responses, and the average matches the durations the clients received.
 - **Users** means every response named the user who sent it and had a unique correlation ID.
-- **The statistics lock is not a bottleneck.** In the worst case, with 4 threads doing nothing but recording, it handled 27 million records per second and 0.03% of them had to wait. This is measured inside the load test, not in the running service.
+- **The statistics lock is not a bottleneck.** In the worst case, with 4 threads doing nothing but recording, it handled 32 million records per second and 0.03% of them had to wait. This is measured inside the load test, not in the running service.
 
-The load test was also run against deliberately broken versions:
+Before rate limiting was added, the load test was also run against deliberately broken versions:
 
 | Broken version | Result |
 |---|---|
@@ -123,4 +138,4 @@ The load test was also run against deliberately broken versions:
 
 The project was built with Claude Code, an AI coding agent. It drafted the spec, code, tests and documents in small steps. I approved the spec and each step, and made decisions along the way, such as API keys, HTTPS in Kestrel, separate projects and Swagger.
 
-AI-written tests were not trusted just because they passed. They were checked against deliberately broken code, which exposed a test that proved nothing and one that could hang forever. Running the whole suite repeatedly also exposed two that failed at random.
+AI-written tests were not trusted just because they passed. They were checked against deliberately broken code, which exposed a test that proved nothing and one that could hang forever. Running the whole suite repeatedly also exposed several that failed at random.

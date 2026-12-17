@@ -1,7 +1,8 @@
 #:project ../src/OrderSimulator.Core/OrderSimulator.Core.csproj
 #:property PublishAot=false
 
-// Start the service first, then run: dotnet run -c Release loadtest/LoadTest.cs [url]
+// Start the service first, with the rate limit raised (see the README).
+// Then run: dotnet run -c Release loadtest/LoadTest.cs [url]
 // Nothing else may send orders meanwhile, or the statistics check fails.
 
 using System.Collections.Concurrent;

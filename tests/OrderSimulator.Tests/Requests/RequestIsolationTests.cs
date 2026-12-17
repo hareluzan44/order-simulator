@@ -41,7 +41,7 @@ public class RequestIsolationTests
 
         var error = Assert.Throws<AggregateException>(() => api.Services);
 
-        Assert.Contains("Cannot consume scoped service 'OrderSimulator.Core.RequestContext'", error.Message);
+        Assert.Contains($"Cannot consume scoped service '{typeof(RequestContext)}'", error.Message);
     }
 
     private static async Task<JsonObject[]> ProcessInParallelAsync(Action<IServiceCollection>? overrideServices = null)

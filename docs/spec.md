@@ -93,7 +93,7 @@ There are two named policies, and a fallback policy closes new endpoints by defa
 
 ## 7. Observability plan
 
-- **Logs:** JSON console logs. The outermost middleware opens a scope with the correlation ID, so later log lines inherit it. To trace a request, filter the logs by its `X-Correlation-ID`. Events: order started, completed or cancelled, unhandled errors, plus one line per request with method, path, status, duration and user ID.
+- **Logs:** JSON console logs. The outermost middleware opens a scope with the correlation ID, so later log lines inherit it. To trace a request, filter the logs by its `X-Correlation-ID`. Events: order started, completed or cancelled, unhandled errors, plus one line per request with method, path, status, duration and user ID. At Trace level, off by default, every step of a request is logged.
 - **Framework logs:** ASP.NET Core writes "Request starting" before any middleware runs, so it cannot carry our ID. We silence it and write our own request line.
 - **Metrics:** meter `OrderSimulator`, with counter `orders.processed` and histogram `orders.processing.duration` in seconds. User and correlation IDs are never metric tags (too many time series).
 - **Export:** OpenTelemetry over OTLP, off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set.

@@ -18,7 +18,7 @@ public class RandomGeneratorTests
 
         var durations = Generate(generator);
 
-        Assert.All(durations, ms => Assert.InRange(ms, 50, 250));
+        AssertWithin(50, 250, durations);
         Assert.True(durations.Distinct().Count() > 100);
     }
 
@@ -29,7 +29,7 @@ public class RandomGeneratorTests
 
         _settings.Change(new() { MinMilliseconds = 1000, MaxMilliseconds = 1010 });
 
-        Assert.All(Generate(generator), ms => Assert.InRange(ms, 1000, 1010));
+        AssertWithin(1000, 1010, Generate(generator));
     }
 
     [Theory] // AC18
@@ -42,7 +42,7 @@ public class RandomGeneratorTests
 
         _settings.Change(new() { MinMilliseconds = min, MaxMilliseconds = max });
 
-        Assert.All(Generate(generator), ms => Assert.InRange(ms, 50, 250));
+        AssertWithin(50, 250, Generate(generator));
         Assert.Equal(LogLevel.Warning, _logger.LatestRecord.Level);
     }
 
@@ -53,6 +53,7 @@ public class RandomGeneratorTests
         using var generator = new RandomGenerator(_settings, _logger);
         _settings.Change(new() { MinMilliseconds = 0, MaxMilliseconds = 10 });
         using var stop = new CancellationTokenSource();
+        var started = new TaskCompletionSource();
         var changing = Task.Run(() =>
         {
             for (var high = true; !stop.IsCancellationRequested; high = !high)
@@ -60,14 +61,16 @@ public class RandomGeneratorTests
                 _settings.Change(high
                     ? new() { MinMilliseconds = 1000, MaxMilliseconds = 1010 }
                     : new() { MinMilliseconds = 0, MaxMilliseconds = 10 });
+                started.TrySetResult();
             }
         });
 
-        var durations = Generate(generator);
+        await started.Task; // otherwise the reads could finish before the first change
+        var durations = Enumerable.Range(0, 10).SelectMany(_ => Generate(generator)).ToList();
         await stop.CancelAsync();
         await changing;
 
-        Assert.All(durations, ms => Assert.True(ms is (>= 0 and <= 10) or (>= 1000 and <= 1010)));
+        Assert.DoesNotContain(durations, ms => ms is not ((>= 0 and <= 10) or (>= 1000 and <= 1010)));
     }
 
     [Fact]
@@ -76,6 +79,13 @@ public class RandomGeneratorTests
         _settings.Change(new() { MinMilliseconds = 300, MaxMilliseconds = 100 });
 
         Assert.Throws<InvalidOperationException>(() => new RandomGenerator(_settings, _logger));
+    }
+
+    // Not Assert.All: with 100,000 wrong values, its error message takes minutes to build.
+    private static void AssertWithin(double min, double max, IReadOnlyCollection<double> durations)
+    {
+        Assert.InRange(durations.Min(), min, max);
+        Assert.InRange(durations.Max(), min, max);
     }
 
     private static ConcurrentBag<double> Generate(RandomGenerator generator)

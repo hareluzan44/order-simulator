@@ -100,7 +100,8 @@ public class ObservabilityTests
     [Fact] // AC11
     public async Task Each_completed_order_is_measured_once()
     {
-        await using var api = new OrderApiFactory { Random = new FixedRandomGenerator(Duration) };
+        // Long enough to tell seconds from milliseconds, although timers can fire up to 16 ms early.
+        await using var api = new OrderApiFactory { Random = new FixedRandomGenerator(TimeSpan.FromMilliseconds(100)) };
         var meters = api.Services.GetRequiredService<IMeterFactory>();
         using var processed = new MetricCollector<long>(meters, "OrderSimulator", "orders.processed");
         using var duration = new MetricCollector<double>(meters, "OrderSimulator", "orders.processing.duration");
@@ -111,7 +112,7 @@ public class ObservabilityTests
         var orders = OrderApiFactory.Customers.Length;
         Assert.Equal(orders, processed.GetMeasurementSnapshot().Sum(measurement => measurement.Value));
         Assert.Equal(orders, duration.GetMeasurementSnapshot().Count);
-        Assert.All(duration.GetMeasurementSnapshot(), measurement => Assert.InRange(measurement.Value, 0.001, 5)); // seconds
+        Assert.All(duration.GetMeasurementSnapshot(), measurement => Assert.InRange(measurement.Value, 0.05, 5)); // seconds
     }
 
     private static Task<HttpResponseMessage> ProcessAsync(HttpClient client) =>

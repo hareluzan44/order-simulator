@@ -31,12 +31,17 @@ public class TelemetryExportTests
                 .PostAsJsonAsync("/api/orders/process", new { orderId = Guid.NewGuid() });
             response.EnsureSuccessStatusCode();
 
-            // Sends now what is normally sent every few seconds.
-            api.Services.GetRequiredService<TracerProvider>().ForceFlush();
+            // Sends now what is normally sent every few seconds. The trace can end just after the client
+            // has its response, so one attempt may be too early.
             api.Services.GetRequiredService<MeterProvider>().ForceFlush();
+            for (var attempt = 0; attempt < 100 && !received.Any(IsOrderTrace); attempt++)
+            {
+                await Task.Delay(50);
+                api.Services.GetRequiredService<TracerProvider>().ForceFlush();
+            }
         }
 
-        Assert.Contains(received, item => item.Path == "/v1/traces" && item.Body.Contains("/api/orders/process"));
+        Assert.Contains(received, item => IsOrderTrace(item));
         Assert.Contains(received, item => item.Path == "/v1/metrics"
             && item.Body.Contains("orders.processed") && item.Body.Contains("orders.processing.duration"));
         Assert.All(received, item => Assert.Contains("order-simulator", item.Body));
@@ -50,6 +55,9 @@ public class TelemetryExportTests
         Assert.Null(api.Services.GetService<TracerProvider>());
         Assert.Null(api.Services.GetService<MeterProvider>());
     }
+
+    private static bool IsOrderTrace((string Path, string Body) item) =>
+        item.Path == "/v1/traces" && item.Body.Contains("/api/orders/process");
 
     // Text inside the binary format stays readable, so the test needs no parser.
     private static async Task<WebApplication> StartReceiverAsync(ConcurrentBag<(string, string)> received)

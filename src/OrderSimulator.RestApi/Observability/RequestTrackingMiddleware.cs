@@ -34,6 +34,7 @@ public sealed partial class RequestTrackingMiddleware(
 
         using (logger.BeginScope("CorrelationId:{CorrelationId}", correlationId))
         {
+            LogReceived(http.Request.Method, http.Request.Path);
             try
             {
                 await next(http);
@@ -45,6 +46,9 @@ public sealed partial class RequestTrackingMiddleware(
             }
         }
     }
+
+    [LoggerMessage(LogLevel.Trace, "Received {Method} {Path}")]
+    private partial void LogReceived(string method, string path);
 
     [LoggerMessage(LogLevel.Information,
         "Request {Method} {Path} returned {StatusCode} in {ElapsedMs} ms for user {UserId} (started {StartTime:O}, agent {UserAgent})")]

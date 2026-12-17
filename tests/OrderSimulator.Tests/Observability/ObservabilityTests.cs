@@ -83,6 +83,31 @@ public class ObservabilityTests
     }
 
     [Fact] // AC10
+    public async Task Trace_level_shows_every_step_of_a_request_in_order()
+    {
+        await using var api = new OrderApiFactory
+        {
+            Settings = new() { ["Logging:LogLevel:OrderSimulator"] = "Trace" },
+            OverrideServices = services => services.AddFakeLogging(),
+        };
+        var logs = api.Services.GetFakeLogCollector();
+
+        var responses = await Task.WhenAll(OrderApiFactory.Customers.Select(user => ProcessAsync(api.CreateClientFor(user))));
+
+        await WaitUntilAsync(() => RequestLines(logs).Count == responses.Length);
+        string[] steps = ["Received", "AuthenticationScheme", "The current user is", "Order", "Chose", "Recorded", "Order", "Request"];
+        foreach (var (user, response) in OrderApiFactory.Customers.Zip(responses))
+        {
+            var messages = logs.GetSnapshot()
+                .Where(line => CorrelationIdOf(line) == CorrelationIdOf(response))
+                .Select(line => line.Message).ToArray();
+            Assert.Equal(steps.Length, messages.Length);
+            Assert.All(steps.Zip(messages), pair => Assert.StartsWith(pair.First, pair.Second));
+            Assert.Equal($"The current user is {user}", messages[2]);
+        }
+    }
+
+    [Fact] // AC10
     public async Task Server_error_is_logged_once_with_the_exception_and_the_correlation_id()
     {
         await using var api = new OrderApiFactory

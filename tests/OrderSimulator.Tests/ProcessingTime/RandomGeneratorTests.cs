@@ -11,6 +11,9 @@ public class RandomGeneratorTests
     private readonly FakeLogger<RandomGenerator> _logger = new();
     private readonly ChangeableOptions<ProcessingOptions> _settings = new(new() { MinMilliseconds = 50, MaxMilliseconds = 250 });
 
+    // Up to a million calls: without this, the fake logger would keep a line for each.
+    public RandomGeneratorTests() => _logger.ControlLevel(LogLevel.Trace, enabled: false);
+
     [Fact]
     public void Parallel_calls_return_varied_durations_within_the_range()
     {

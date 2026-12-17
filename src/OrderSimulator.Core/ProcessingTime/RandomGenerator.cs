@@ -30,7 +30,9 @@ public sealed partial class RandomGenerator : IRandomGenerator, IDisposable
     public TimeSpan NextProcessingDuration()
     {
         var options = _options;
-        return TimeSpan.FromMilliseconds(Random.Shared.Next(options.MinMilliseconds, options.MaxMilliseconds + 1));
+        var milliseconds = Random.Shared.Next(options.MinMilliseconds, options.MaxMilliseconds + 1);
+        LogChosen(milliseconds, options.MinMilliseconds, options.MaxMilliseconds);
+        return TimeSpan.FromMilliseconds(milliseconds);
     }
 
     public void Dispose() => _subscription?.Dispose();
@@ -47,6 +49,9 @@ public sealed partial class RandomGenerator : IRandomGenerator, IDisposable
         _options = options;
         LogChanged(options.MinMilliseconds, options.MaxMilliseconds);
     }
+
+    [LoggerMessage(LogLevel.Trace, "Chose {DurationMs} ms from the range {Min}-{Max} ms")]
+    private partial void LogChosen(int durationMs, int min, int max);
 
     [LoggerMessage(LogLevel.Information, "Processing range is now {Min}-{Max} ms")]
     private partial void LogChanged(int min, int max);

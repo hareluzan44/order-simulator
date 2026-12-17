@@ -13,7 +13,12 @@ public class StatisticsCollectorTests
     private readonly FakeLogger<StatisticsCollector> _logger = new();
     private readonly StatisticsCollector _statistics;
 
-    public StatisticsCollectorTests() => _statistics = Create();
+    public StatisticsCollectorTests()
+    {
+        // Up to a million calls: without this, the fake logger would keep a line for each.
+        _logger.ControlLevel(LogLevel.Trace, enabled: false);
+        _statistics = Create();
+    }
 
     [Fact]
     public void Snapshot_is_empty_before_any_order()

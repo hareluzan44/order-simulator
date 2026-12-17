@@ -4,11 +4,15 @@ using OrderSimulator.Core.Requests;
 namespace OrderSimulator.RestApi.Authentication;
 
 /// <summary>Runs right after authentication. The user ID comes only from the authenticated identity.</summary>
-public sealed class RequestUserMiddleware(RequestDelegate next)
+public sealed partial class RequestUserMiddleware(RequestDelegate next, ILogger<RequestUserMiddleware> logger)
 {
     public Task InvokeAsync(HttpContext http, RequestContext context)
     {
         context.SetUser(http.User.FindFirstValue(ClaimNames.Subject));
+        LogUser(context.UserId);
         return next(http);
     }
+
+    [LoggerMessage(LogLevel.Trace, "The current user is {UserId}")]
+    private partial void LogUser(string? userId);
 }

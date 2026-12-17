@@ -53,6 +53,25 @@ Invoke-RestMethod https://localhost:7253/api/orders/process -Method Post -Conten
 Invoke-RestMethod https://localhost:7253/api/orders/stats -Headers @{ 'X-API-Key' = '<key>' }
 ```
 
+## Follow one request in the logs
+
+Every response has an `X-Correlation-ID` header, and every log line of that request carries the same ID. Filter the logs by it to see the whole flow.
+
+For more detail, change `"OrderSimulator": "Information"` to `"Trace"` under `Logging:LogLevel` in `src/OrderSimulator.RestApi/appsettings.json`. It works without a restart, and an order then shows every step:
+
+```text
+Trace        Received POST /api/orders/process
+Debug        AuthenticationScheme: ApiKey was successfully authenticated.
+Trace        The current user is alice
+Information  Order bbe88487-... started
+Trace        Chose 167 ms from the range 50-250 ms
+Trace        Recorded 156.4789 ms, 2 orders in total
+Information  Order bbe88487-... completed in 156.4789 ms
+Information  Request POST /api/orders/process returned 200 in 169.5169 ms for user alice (...)
+```
+
+In the load test, Trace did not change the throughput, but wrote about 2.5 times more log data. Use it to investigate a problem, then switch it back.
+
 ## Optional features
 
 **Rate limiting per user.** Each user can send 100 requests at once, refilled at 50 per second. Over that, they get 429 with a `Retry-After` header, and other users are not affected. The limits are in `appsettings.json` under `RateLimiting`.

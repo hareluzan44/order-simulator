@@ -45,27 +45,33 @@ public sealed partial class StatisticsCollector : IDisposable
 
     public void Record(TimeSpan duration)
     {
+        long total;
         lock (_lock)
         {
             _recent.Enqueue(duration);
             RemoveOldest();
-            _count++;
+            total = ++_count;
             _sum += duration;
         }
 
-        // Outside the lock: instruments are thread-safe, and a slow listener must not block other requests.
+        // Outside the lock: metrics and logs are thread-safe, and a slow listener must not block other requests.
         _processedCounter.Add(1);
         _durationHistogram.Record(duration.TotalSeconds);
+        LogRecorded(duration.TotalMilliseconds, total);
     }
 
     public StatisticsSnapshot GetSnapshot()
     {
+        StatisticsSnapshot snapshot;
         lock (_lock)
         {
             var recent = _recent.Select(duration => duration.TotalMilliseconds).Reverse().ToArray();
             var average = _count == 0 ? 0 : _sum.TotalMilliseconds / _count;
-            return new StatisticsSnapshot(_count, average, recent);
+            snapshot = new StatisticsSnapshot(_count, average, recent);
         }
+
+        LogRead(snapshot.TotalProcessed, snapshot.AverageProcessingMs);
+        return snapshot;
     }
 
     public void Dispose() => _subscription?.Dispose();
@@ -96,6 +102,12 @@ public sealed partial class StatisticsCollector : IDisposable
             _recent.Dequeue();
         }
     }
+
+    [LoggerMessage(LogLevel.Trace, "Recorded {DurationMs} ms, {Total} orders in total")]
+    private partial void LogRecorded(double durationMs, long total);
+
+    [LoggerMessage(LogLevel.Trace, "Statistics read: {Total} orders, average {AverageMs} ms")]
+    private partial void LogRead(long total, double averageMs);
 
     [LoggerMessage(LogLevel.Information, "Statistics now keep the last {Capacity} durations")]
     private partial void LogChanged(int capacity);

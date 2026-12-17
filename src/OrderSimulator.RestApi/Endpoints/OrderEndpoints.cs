@@ -1,5 +1,6 @@
 using OrderSimulator.Core;
 using OrderSimulator.RestApi.Authentication;
+using OrderSimulator.RestApi.RateLimiting;
 
 namespace OrderSimulator.RestApi.Endpoints;
 
@@ -7,7 +8,7 @@ public static class OrderEndpoints
 {
     public static void MapOrderEndpoints(this IEndpointRouteBuilder app)
     {
-        var orders = app.MapGroup("/api/orders");
+        var orders = app.MapGroup("/api/orders").RequireRateLimiting(UserRateLimit.PolicyName);
 
         // ASP.NET Core binds the CancellationToken to the request being aborted.
         orders.MapPost("/process", (ProcessOrderRequest request, OrderProcessor processor, CancellationToken cancellationToken) =>

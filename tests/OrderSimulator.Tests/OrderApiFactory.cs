@@ -27,6 +27,8 @@ public sealed class OrderApiFactory : WebApplicationFactory<Program>
     public IRandomGenerator? Random { get; init; }
     public TimeProvider? Time { get; init; }
 
+    public Dictionary<string, string> Settings { get; init; } = [];
+
     /// <summary>Lets a test register a service with the wrong lifetime.</summary>
     public Action<IServiceCollection>? OverrideServices { get; init; }
 
@@ -50,6 +52,11 @@ public sealed class OrderApiFactory : WebApplicationFactory<Program>
             builder.UseSetting($"{entry}:KeyHash", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))));
             if (Customers.Contains(user)) builder.UseSetting($"{entry}:Scopes:0", "orders:process");
             if (user == Operator) builder.UseSetting($"{entry}:Roles:0", "operations");
+        }
+
+        foreach (var (name, value) in Settings)
+        {
+            builder.UseSetting(name, value);
         }
 
         builder.ConfigureTestServices(services =>

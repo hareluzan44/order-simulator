@@ -2,6 +2,7 @@ using OrderSimulator.Core;
 using OrderSimulator.RestApi.Authentication;
 using OrderSimulator.RestApi.Endpoints;
 using OrderSimulator.RestApi.Middleware;
+using OrderSimulator.RestApi.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,6 +29,7 @@ builder.Services
         options => builder.Configuration.GetSection(ApiKeyOptions.Section).Bind(options));
 builder.Services.AddOptions<ApiKeyOptions>(ApiKeyHandler.SchemeName).ValidateOnStart();
 builder.Services.AddAuthorization(Policies.Configure);
+builder.Services.AddUserRateLimit();
 
 builder.Services.AddHealthChecks();
 
@@ -43,7 +45,7 @@ if (builder.Environment.IsDevelopment())
 
 var app = builder.Build();
 
-// The order matters: tracking, error handling, who the caller is, then what they may do.
+// The order matters: tracking, error handling, who the caller is, what they may do, then how often.
 app.UseMiddleware<RequestTrackingMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -58,6 +60,7 @@ if (app.Environment.IsDevelopment())
 app.UseAuthentication();
 app.UseMiddleware<RequestUserMiddleware>();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapOrderEndpoints();

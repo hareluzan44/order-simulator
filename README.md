@@ -78,12 +78,23 @@ In the load test, Trace did not change the throughput, but wrote about 2.5 times
 
 **Settings that change at runtime.** Edit `src/OrderSimulator.RestApi/appsettings.json` while the service runs, and the change applies within seconds. `Processing` is the range of the simulated processing time. `Statistics:RecentCapacity` is how many recent durations `/stats` shows: 5 by default, from 1 to 100. An invalid value is logged and ignored, so the last valid one stays in use. A file that cannot be read, such as broken JSON, is also ignored, but without a log line. At startup, an invalid value stops the service.
 
-**OpenTelemetry export.** Traces and metrics are sent to a monitoring system when its address is set:
+**OpenTelemetry export.** Logs, traces and metrics are sent to a monitoring system when its address is set:
 
 ```powershell
 $env:OTEL_EXPORTER_OTLP_ENDPOINT = "http://localhost:4317"
 dotnet run --project src/OrderSimulator.RestApi
 ```
+
+The exported logs carry the correlation ID, and also user IDs and user agents, so send them only to a system that may hold that data. The console logs stay on.
+
+To see the data without Docker, start the Aspire dashboard first in another terminal, then open `http://localhost:18888`:
+
+```powershell
+dotnet tool install -g Aspire.Cli
+aspire dashboard run --allow-anonymous
+```
+
+`--allow-anonymous` turns off the login, so use it only on your own computer.
 
 ## Questions
 

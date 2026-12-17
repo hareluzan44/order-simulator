@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 using OrderSimulator.Tests.Support;
@@ -18,15 +19,7 @@ public class TelemetryExportTests
         var received = new ConcurrentBag<(string Path, string Body)>();
         await using var receiver = await StartReceiverAsync(received);
 
-        await using (var api = new OrderApiFactory
-        {
-            Random = new FixedRandomGenerator(TimeSpan.FromMilliseconds(10)),
-            Settings = new()
-            {
-                ["OTEL_EXPORTER_OTLP_ENDPOINT"] = receiver.Urls.Single(),
-                ["OTEL_EXPORTER_OTLP_PROTOCOL"] = "http/protobuf",
-            },
-        })
+        await using (var api = CreateApiWithExport(receiver))
         {
             var response = await api.CreateClientFor("customer-1")
                 .PostAsJsonAsync("/api/orders/process", new { orderId = Guid.NewGuid() });
@@ -48,6 +41,29 @@ public class TelemetryExportTests
         Assert.All(received, item => Assert.Contains("order-simulator", item.Body));
     }
 
+    [Fact] // AC19
+    public async Task Logs_reach_the_configured_endpoint_with_full_text_and_correlation_id()
+    {
+        var received = new ConcurrentBag<(string Path, string Body)>();
+        await using var receiver = await StartReceiverAsync(received);
+        var orderId = Guid.NewGuid();
+        string correlationId;
+
+        await using (var api = CreateApiWithExport(receiver))
+        {
+            var response = await api.CreateClientFor("customer-1").PostAsJsonAsync("/api/orders/process", new { orderId });
+            response.EnsureSuccessStatusCode();
+            correlationId = response.Headers.GetValues("X-Correlation-ID").Single();
+
+            // This line is written before the response, so one attempt is enough.
+            api.Services.GetRequiredService<LoggerProvider>().ForceFlush();
+        }
+
+        var logs = string.Concat(received.Where(item => item.Path == "/v1/logs").Select(item => item.Body));
+        Assert.Contains($"Order {orderId} completed in", logs);
+        Assert.Contains(correlationId, logs);
+    }
+
     [Fact]
     public async Task Nothing_is_exported_without_an_endpoint()
     {
@@ -55,7 +71,18 @@ public class TelemetryExportTests
 
         Assert.Null(api.Services.GetService<TracerProvider>());
         Assert.Null(api.Services.GetService<MeterProvider>());
+        Assert.Null(api.Services.GetService<LoggerProvider>());
     }
+
+    private static OrderApiFactory CreateApiWithExport(WebApplication receiver) => new()
+    {
+        Random = new FixedRandomGenerator(TimeSpan.FromMilliseconds(10)),
+        Settings = new()
+        {
+            ["OTEL_EXPORTER_OTLP_ENDPOINT"] = receiver.Urls.Single(),
+            ["OTEL_EXPORTER_OTLP_PROTOCOL"] = "http/protobuf",
+        },
+    };
 
     private static bool IsOrderTrace((string Path, string Body) item) =>
         item.Path == "/v1/traces" && item.Body.Contains("/api/orders/process");

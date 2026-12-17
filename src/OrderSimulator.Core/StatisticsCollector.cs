@@ -5,6 +5,7 @@ namespace OrderSimulator.Core;
 /// <summary>Application-wide statistics. Must be a Singleton, so every member must be thread-safe.</summary>
 public sealed class StatisticsCollector
 {
+    public const string MeterName = "OrderSimulator";
     private const int RecentCapacity = 5;
 
     // One lock for all three fields, so a snapshot never mixes two states.
@@ -19,7 +20,7 @@ public sealed class StatisticsCollector
 
     public StatisticsCollector(IMeterFactory meters)
     {
-        var meter = meters.Create("OrderSimulator");
+        var meter = meters.Create(MeterName);
         _processedCounter = meter.CreateCounter<long>("orders.processed", "{order}", "Orders completed");
         _durationHistogram = meter.CreateHistogram("orders.processing.duration", "s", "Time to process an order",
             advice: new InstrumentAdvice<double> { HistogramBucketBoundaries = [0.05, 0.1, 0.15, 0.2, 0.25, 0.5, 1] });

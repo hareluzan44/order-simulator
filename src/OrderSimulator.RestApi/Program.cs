@@ -1,4 +1,5 @@
 using OrderSimulator.Core;
+using OrderSimulator.RestApi;
 using OrderSimulator.RestApi.Authentication;
 using OrderSimulator.RestApi.Endpoints;
 using OrderSimulator.RestApi.Middleware;
@@ -33,6 +34,7 @@ builder.Services.AddAuthorization(Policies.Configure);
 builder.Services.AddUserRateLimit();
 
 builder.Services.AddHealthChecks();
+builder.Services.AddTelemetryExport(builder.Configuration);
 
 // Errors return a generic body. Bad requests get the same 400 in every environment.
 builder.Services.AddProblemDetails();

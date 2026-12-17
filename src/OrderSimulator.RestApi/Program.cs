@@ -1,8 +1,10 @@
-using OrderSimulator.Core;
-using OrderSimulator.RestApi;
+using OrderSimulator.Core.Orders;
+using OrderSimulator.Core.ProcessingTime;
+using OrderSimulator.Core.Requests;
+using OrderSimulator.Core.Statistics;
 using OrderSimulator.RestApi.Authentication;
-using OrderSimulator.RestApi.Endpoints;
-using OrderSimulator.RestApi.Middleware;
+using OrderSimulator.RestApi.Observability;
+using OrderSimulator.RestApi.Orders;
 using OrderSimulator.RestApi.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);

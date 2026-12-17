@@ -6,6 +6,20 @@ A small .NET 10 API that simulates processing orders. The point of it is correct
 - [The lifetime bug](docs/lifetime-bug.md): Part 4, with the failing test, the cause and the fix
 - [Load test results](#load-test)
 
+## Find your way around
+
+Each folder holds one component, and the tests use the same folder names.
+
+| Folder | Core (logic) | RestApi (HTTP) |
+|---|---|---|
+| `Orders` | Processing an order and its result | The two order endpoints |
+| `Statistics` | Totals, recent durations and their settings | |
+| `ProcessingTime` | The random delay and its settings | |
+| `Requests` | `RequestContext`: data of one request | |
+| `Authentication` | | API keys, policies and setting the current user |
+| `RateLimiting` | | Limit per user |
+| `Observability` | | Correlation ID, request log and OpenTelemetry |
+
 ## Run the service
 
 ```

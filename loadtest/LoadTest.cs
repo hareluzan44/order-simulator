@@ -12,7 +12,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using OrderSimulator.Core;
+using OrderSimulator.Core.Statistics;
 
 // Public demo keys from the README. They work only in Development.
 (string Name, string Key)[] users =

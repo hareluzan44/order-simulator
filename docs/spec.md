@@ -24,7 +24,7 @@ A small ASP.NET Core (.NET 10) API that simulates processing orders and reports 
 ```text
 POST request   { "orderId": "<guid>" }
 POST response  { "orderId", "correlationId", "processedBy", "processingTimeMs" }
-GET stats      { "totalProcessed", "averageProcessingMs", "lastProcessingMs": [newest first, up to 5] }
+GET stats      { "totalProcessed", "averageProcessingMs", "lastProcessingMs": [newest first, 5 by default] }
 ```
 
 Every response carries `X-Correlation-ID`. `orderId` is a GUID, so binding rejects malformed input and free text never reaches the logs. With no orders yet, the total and average are 0 and the list is empty.
@@ -50,7 +50,7 @@ Every response carries `X-Correlation-ID`. `orderId` is a GUID, so binding rejec
 | AC15 | Swagger UI is available in Development and not in Production | Integration |
 | AC16 | An API key entry without a user or a valid hash stops the service at startup | Integration |
 | AC17 | A user over their rate limit gets 429 with `Retry-After`; other users are not affected | Integration |
-| AC18 | A new processing range applies without a restart; an invalid one is logged and ignored | Unit, manual check |
+| AC18 | A new processing range or number of recent orders applies without a restart; an invalid one is logged and ignored | Unit, manual check |
 | AC19 | Traces and metrics are exported when an OTLP endpoint is set | Integration |
 
 ## 4. Lifetime plan
@@ -70,7 +70,7 @@ Every response carries `X-Correlation-ID`. `orderId` is a GUID, so binding rejec
 
 `RequestContext` is never shared, so only the statistics need synchronization. Everything is async, and the request's `CancellationToken` reaches `Task.Delay`.
 
-- **Statistics:** one private `Lock` guards the count, the sum and a 5-slot ring buffer. Inside are a few assignments: no I/O, logging or `await`. Reads copy a snapshot under the same lock.
+- **Statistics:** one private `Lock` guards the count, the sum and a queue of recent durations. Inside are a few assignments: no I/O, logging or `await`. Reads copy a snapshot under the same lock.
 - **The "no lock that makes all requests wait in line" rule:** we read this as "do not serialize the work". The delay runs outside the lock. The load test reports lock contention to check this.
 
 ## 6. Security design
@@ -107,7 +107,7 @@ There are two named policies, and a fallback policy closes new endpoints by defa
 | Framework authentication handler | Custom middleware | Works with policies, replaceable by JWT |
 | Short lock for statistics | `Interlocked` per field | A snapshot could mix two states |
 | Server-created correlation ID | Accepting the client's | Clients could reuse or forge IDs |
-| `IOptionsMonitor` for the processing range | `IOptions`; `IOptionsSnapshot` | Never updates; Scoped, so a Singleton cannot use it |
+| `IOptionsMonitor` for settings that change at runtime | `IOptions`; `IOptionsSnapshot` | Never updates; Scoped, so a Singleton cannot use it |
 | `IRandomGenerator` is the only interface | One interface per class | Only durations need replacing in tests |
 | Swagger UI, Development only | No UI at all | Lets a reviewer try the API; not a product UI |
 | Bug: `RequestContext` as Singleton | Singleton holding a Scoped service | Scope validation misses ours: it has no Scoped dependency |

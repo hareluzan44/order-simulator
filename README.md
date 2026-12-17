@@ -43,7 +43,7 @@ Invoke-RestMethod https://localhost:7253/api/orders/stats -Headers @{ 'X-API-Key
 
 **Rate limiting per user.** Each user can send 100 requests at once, refilled at 50 per second. Over that, they get 429 with a `Retry-After` header, and other users are not affected. The limits are in `appsettings.json` under `RateLimiting`.
 
-**Settings that change at runtime.** Edit `Processing` in `src/OrderSimulator.RestApi/appsettings.json` while the service runs, and new orders use the new range within seconds. An invalid range is logged and ignored, so the last valid one stays in use. A file that cannot be read, such as broken JSON, is also ignored, but without a log line. At startup, an invalid range stops the service.
+**Settings that change at runtime.** Edit `src/OrderSimulator.RestApi/appsettings.json` while the service runs, and the change applies within seconds. `Processing` is the range of the simulated processing time. `Statistics:RecentCapacity` is how many recent durations `/stats` shows: 5 by default, from 1 to 100. An invalid value is logged and ignored, so the last valid one stays in use. A file that cannot be read, such as broken JSON, is also ignored, but without a log line. At startup, an invalid value stops the service.
 
 **OpenTelemetry export.** Traces and metrics are sent to a monitoring system when its address is set:
 
@@ -89,7 +89,7 @@ Request isolation, authentication and correlation IDs would keep working, becaus
 ### Where did you disagree with an AI suggestion, or with this assignment?
 
 - **AI suggestion: JWT.** The AI recommended JWT bearer tokens. I chose API keys, because with no identity provider and no user management, JWT was more than this task needs. I did ask for an easy way to change later: only the authentication handler knows about API keys, and everything after it uses claims.
-- **The assignment: "no lock that makes all requests wait in line".** We do use a lock. We read the rule as "do not serialize the work", and not as "no locks". Separate atomic counters would be safe one by one, but a reader could see a new count with an old sum. The load test supports this: over 3,000 orders/s with our lock, and 6 orders/s with one lock around the whole order.
+- **The assignment: "no lock that makes all requests wait in line".** We do use a lock. We read the rule as "do not serialize the work", and not as "no locks". Separate atomic counters would be safe one by one, but a reader could see a new count with an old sum. The load test supports this: about 3,000 orders/s with our lock, and 6 orders/s with one lock around the whole order.
 - **The assignment: no UI.** Swagger is included, in Development only, as a tool for trying the API.
 
 ### What did you deliberately not build, and why?
@@ -115,14 +115,14 @@ Each level runs for 10 seconds after a 2-second warm-up. Every order waits 50–
 
 | Parallel requests | Orders | Errors | Orders/s | p50 | p95 | Overhead p50 | Overhead p95 | Statistics | Users |
 |---|---|---|---|---|---|---|---|---|---|
-| 50 | 3216 | 0 | 315 | 156 ms | 249 ms | 1.3 ms | 2.9 ms | correct | correct |
-| 200 | 12750 | 0 | 1246 | 156 ms | 249 ms | 3.9 ms | 7.6 ms | correct | correct |
-| 500 | 31146 | 0 | 3056 | 161 ms | 251 ms | 6.5 ms | 15.9 ms | correct | correct |
+| 50 | 3146 | 0 | 307 | 165 ms | 250 ms | 2.1 ms | 4.3 ms | correct | correct |
+| 200 | 12442 | 0 | 1214 | 164 ms | 251 ms | 4.4 ms | 8.1 ms | correct | correct |
+| 500 | 30351 | 0 | 2965 | 166 ms | 256 ms | 6.0 ms | 16.4 ms | correct | correct |
 
 - **Requests do not wait in line.** 10 times more parallel requests give about 10 times the throughput, with almost the same p50.
 - **Statistics** means the total grew by exactly the number of successful responses, and the average matches the durations the clients received.
 - **Users** means every response named the user who sent it and had a unique correlation ID.
-- **The statistics lock is not a bottleneck.** In the worst case, with 4 threads doing nothing but recording, it handled 32 million records per second and 0.03% of them had to wait. This is measured inside the load test, not in the running service.
+- **The statistics lock is not a bottleneck.** In the worst case, with 4 threads doing nothing but recording, it handled 31 million records per second and 0.02% of them had to wait. This is measured inside the load test, not in the running service.
 
 Before rate limiting was added, the load test was also run against deliberately broken versions:
 

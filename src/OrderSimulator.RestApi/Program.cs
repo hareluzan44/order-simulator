@@ -22,6 +22,7 @@ builder.Services.AddScoped<OrderProcessor>();
 builder.Services.AddSingleton<StatisticsCollector>();
 builder.Services.AddSingleton<IRandomGenerator, RandomGenerator>();
 builder.Services.AddOptions<ProcessingOptions>().BindConfiguration("Processing");
+builder.Services.AddOptions<StatisticsOptions>().BindConfiguration("Statistics");
 builder.Services.AddSingleton(TimeProvider.System);
 
 // To use JWT instead, replace this registration with AddJwtBearer.
@@ -48,8 +49,9 @@ if (builder.Environment.IsDevelopment())
 
 var app = builder.Build();
 
-// Created now and not by the first order, so an invalid range stops the startup.
+// Created now and not by the first order, so invalid settings stop the startup.
 app.Services.GetRequiredService<IRandomGenerator>();
+app.Services.GetRequiredService<StatisticsCollector>();
 
 // The order matters: tracking, error handling, who the caller is, what they may do, then how often.
 app.UseMiddleware<RequestTrackingMiddleware>();

@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
-using Microsoft.Extensions.Options;
 using OrderSimulator.Core;
 
 namespace OrderSimulator.Tests;
@@ -9,7 +8,7 @@ namespace OrderSimulator.Tests;
 public class RandomGeneratorTests
 {
     private readonly FakeLogger<RandomGenerator> _logger = new();
-    private readonly ChangeableOptions _settings = new(new() { MinMilliseconds = 50, MaxMilliseconds = 250 });
+    private readonly ChangeableOptions<ProcessingOptions> _settings = new(new() { MinMilliseconds = 50, MaxMilliseconds = 250 });
 
     [Fact]
     public void Parallel_calls_return_varied_durations_within_the_range()
@@ -93,26 +92,5 @@ public class RandomGeneratorTests
         var durations = new ConcurrentBag<double>();
         Parallel.For(0, 100_000, _ => durations.Add(generator.NextProcessingDuration().TotalMilliseconds));
         return durations;
-    }
-
-    private sealed class ChangeableOptions(ProcessingOptions initial) : IOptionsMonitor<ProcessingOptions>
-    {
-        private Action<ProcessingOptions, string?>? _listener;
-
-        public ProcessingOptions CurrentValue { get; private set; } = initial;
-
-        public ProcessingOptions Get(string? name) => CurrentValue;
-
-        public void Change(ProcessingOptions options)
-        {
-            CurrentValue = options;
-            _listener?.Invoke(options, null);
-        }
-
-        public IDisposable? OnChange(Action<ProcessingOptions, string?> listener)
-        {
-            _listener = listener;
-            return null;
-        }
     }
 }

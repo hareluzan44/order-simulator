@@ -10,6 +10,8 @@ using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using OrderSimulator.Core;
 
 // Public demo keys from the README. They work only in Development.
@@ -98,7 +100,8 @@ async Task<(long Total, double Average)> GetStatisticsAsync()
 static void MeasureLock()
 {
     const int recordsPerThread = 1_000_000;
-    var statistics = new StatisticsCollector(new SimpleMeterFactory());
+    var statistics = new StatisticsCollector(
+        new SimpleMeterFactory(), new DefaultOptions(), NullLogger<StatisticsCollector>.Instance);
     var contentionsBefore = Monitor.LockContentionCount;
     var clock = Stopwatch.StartNew();
 
@@ -119,6 +122,13 @@ static double Percentile(double[] sorted, int percent) =>
     sorted.Length == 0 ? double.NaN : sorted[(int)Math.Ceiling(sorted.Length * percent / 100.0) - 1];
 
 sealed record Order(string SentBy, string ProcessedBy, Guid CorrelationId, double LatencyMs, double ProcessingMs);
+
+sealed class DefaultOptions : IOptionsMonitor<StatisticsOptions>
+{
+    public StatisticsOptions CurrentValue { get; } = new();
+    public StatisticsOptions Get(string? name) => CurrentValue;
+    public IDisposable? OnChange(Action<StatisticsOptions, string?> listener) => null;
+}
 
 sealed class SimpleMeterFactory : IMeterFactory
 {

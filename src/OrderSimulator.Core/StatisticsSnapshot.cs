@@ -1,6 +1,6 @@
 namespace OrderSimulator.Core;
 
-/// <param name="LastProcessingMs">Up to 5 durations, newest first.</param>
+/// <param name="LastProcessingMs">The newest durations, newest first. 5 by default.</param>
 public sealed record StatisticsSnapshot(
     long TotalProcessed,
     double AverageProcessingMs,

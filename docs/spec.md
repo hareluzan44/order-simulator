@@ -51,7 +51,7 @@ Every response carries `X-Correlation-ID`. `orderId` is a GUID, so binding rejec
 | AC16 | An API key entry without a user or a valid hash stops the service at startup | Integration |
 | AC17 | A user over their rate limit gets 429 with `Retry-After`; other users are not affected | Integration |
 | AC18 | A new processing range or number of recent orders applies without a restart; an invalid one is logged and ignored | Unit, manual check |
-| AC19 | Traces and metrics are exported when an OTLP endpoint is set | Integration |
+| AC19 | Logs (with the correlation ID), traces and metrics are exported when an OTLP endpoint is set | Integration |
 
 ## 4. Lifetime plan
 
@@ -63,6 +63,8 @@ Every response carries `X-Correlation-ID`. `orderId` is a GUID, so binding rejec
 | `RandomGenerator` | Singleton | Stateless, over thread-safe `Random.Shared` | Others work, but allocate for nothing |
 
 `RandomGenerator` is the tricky one: a Singleton holding its own `new Random()` looks fine but is not thread-safe, and parallel use can corrupt its state.
+
+Two more come from the framework: `TimeProvider.System` is a Singleton (stateless and thread-safe), and ASP.NET Core registers our `ApiKeyHandler` as Transient, because it keeps state for one request.
 
 `ValidateScopes` and `ValidateOnBuild` are enabled in every environment, not only Development. Middleware receives `RequestContext` through `InvokeAsync`, because its constructor runs once for the whole application.
 
@@ -96,7 +98,7 @@ There are two named policies, and a fallback policy closes new endpoints by defa
 - **Logs:** JSON console logs. The outermost middleware opens a scope with the correlation ID, so later log lines inherit it. To trace a request, filter the logs by its `X-Correlation-ID`. Events: order started, completed or cancelled, unhandled errors, plus one line per request with method, path, status, duration and user ID. At Trace level, off by default, every step of a request is logged.
 - **Framework logs:** ASP.NET Core writes "Request starting" before any middleware runs, so it cannot carry our ID. We silence it and write our own request line.
 - **Metrics:** meter `OrderSimulator`, with counter `orders.processed` and histogram `orders.processing.duration` in seconds. User and correlation IDs are never metric tags (too many time series).
-- **Export:** OpenTelemetry over OTLP, off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+- **Export:** logs, traces and metrics with OpenTelemetry over OTLP, off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
 
 ## 8. Key decisions and rejected alternatives
 
